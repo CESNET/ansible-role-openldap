@@ -74,19 +74,26 @@ ldap_data_admin_dn: '{{ "cn=admin," + ldap_basedn }}'
 # default is 1 GiB
 ldap_mdb1_olcDbMaxSize: 1073741824
 
-# GnuTLS settings, see https://gnutls.org/manual/html_node/Priority-Strings.html for possible values
-# test with "docker run --rm -ti drwetter/testssl.sh --full -p machine:636"
-ldap_tls_cipher_suite: "SECURE192:-VERS-ALL:+VERS-TLS1.2:+VERS-TLS1.3"
-
 # Configure log level, see https://openldap.org/doc/admin24/slapdconfig.html (section 6.2.1.5.)
 # eg. single value "stats" or multi value like: "acl trace"
 ldap_log_level: "none"
 
-############################
-# WORKS ONLY FOR Debian 13+
-############################
+# TLS settings
+# test with "docker run --rm -ti drwetter/testssl.sh:3.2 --full -p machine:636"
 
-# Set to "yes" to enable only TLS 1.3
-ldap_tls_1_3_require: no
-# Allow only 256+ bit ciphers (Uses OpenSSL settings, as on Debian 13 LDAP is connected to OpenSSL libs).
+# Set to "yes" to enable only TLS 1.3, "no" to enable TLS 1.2
+ldap_tls_1_3_require: yes
+# equivalent to Apache mod_ssl's "SSLCipherSuite" - allow only 256+ bit ciphers
+ldap_tls_1_2_cipher_suite: "ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305"
+# equivalent to Apache mod_ssl's "SSLCipherSuite TLSv1.3" - allow only 256+ bit ciphers
 ldap_tls_1_3_cipher_suite: "TLS_AES_256_GCM_SHA384:TLS_CHACHA20_POLY1305_SHA256"
+# equivalent to Apache mod_ssl's "SSLOpenSSLConfCmd Curves" - allow only 192+ bit key exchange
+# list all using "openssl list -tls-groups"
+#     X25519MLKEM768 - RFC 10024 - post-quantum
+# SecP384r1MLKEM1024 - RFC 10024 - post-quantum
+#         prime256v1 - NIST P-256 ~128 bits security level
+#             X25519 - RFC 7748   ~128 bits security level
+#          secp384r1 - NIST P-384 ~192 bits security level
+#               X448 - RFC 7748   ~224 bits security level
+#          secp521r1 - NIST P-521 ~256 bits security level
+ldap_tls_curves: "X25519MLKEM768:SecP384r1MLKEM1024:secp384r1:secp521r1:X448"

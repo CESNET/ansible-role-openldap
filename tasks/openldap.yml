@@ -5,12 +5,12 @@
     fail_msg: "Required version is 6.4.0, this is {{lookup('community.general.collection_version', 'community.general') }}"
     quiet: true
 
-- name: "Debian 10+ required"
+- name: "Debian 13+ required"
   assert:
     that:
       - ansible_facts['distribution'] == "Debian"
-      - ansible_facts['distribution_major_version'] is version('10','>=')
-    fail_msg: "Only Debian 10+ is supported, this is {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}"
+      - ansible_facts['distribution_major_version'] is version('13','>=')
+    fail_msg: "Only Debian 13+ is supported, this is {{ ansible_facts['distribution'] }} {{ ansible_facts['distribution_major_version'] }}"
     quiet: true
 
 - name: "get package facts for detecting rsyslog and syslog-ng"
@@ -142,7 +142,7 @@
     name: libldap-common
 
 - name: "make sure the /etc/ldap/ldap.conf file exists (it is part of package libldap-common)"
-  template:
+  ansible.builtin.template:
     backup: true
     src: ldap.conf.j2
     dest: /etc/ldap/ldap.conf
@@ -219,7 +219,7 @@
     state: restarted
   when: openldap_ssl_cert_group.changed
 
-- name: "modify LDAP TLS settings"
+- name: "modify TLS certificate settings"
   ldap_attrs:
     dn: cn=config
     attributes:
@@ -242,26 +242,15 @@
     state: restarted
   when: secure_port_enabled.changed or ssl_ldif.changed
 
-- name: "prepare LDAP TLS attributes"
-  set_fact:
-    ldap_tls_attrs:
-      olcTLSProtocolMin: "{{ '3.4' if ldap_tls_1_3_require else [] }}"
-      olcTLSCipherSuite: "{{ ldap_tls_1_3_cipher_suite if (ldap_tls_1_3_require and ldap_tls_1_3_cipher_suite) else [] }}"
-
-- name: "set TLS on Debian 13+ (OpenSSL)"
+- name: "set TLS parameters (version, ciphersuites, curves)"
   when: ansible_facts['distribution_major_version'] is version('13', '>=')
   ldap_attrs:
     dn: cn=config
     state: exact
-    attributes: "{{ ldap_tls_attrs }}"
-
-- name: "set TLS on Debian < 13 (GnuTLS)"
-  when: ansible_facts['distribution_major_version'] is version('13','<')
-  ldap_attrs:
-    dn: cn=config
     attributes:
-      olcTLSCipherSuite: "{{ ldap_tls_cipher_suite }}"
-    state: exact
+      olcTLSProtocolMin: "{{ '3.4' if ldap_tls_1_3_require else '3.3' }}"
+      olcTLSCipherSuite: "{{ ldap_tls_1_3_cipher_suite if ldap_tls_1_3_require else ldap_tls_1_2_cipher_suite }}"
+      olcTLSECName: "{{ ldap_tls_curves }}"
 
 - name: "set olcDbMaxSize on olcDatabase={1}mdb"
   ldap_attrs:
